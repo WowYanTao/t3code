@@ -195,6 +195,34 @@ function launchWindowsDetachedViaTaskScheduler() {
   }
 }
 
+function cleanupConflictingWindowsElectronShortcut(electronPath) {
+  if (hostPlatform !== "win32" || !process.env.APPDATA) return;
+  const electronShortcutPath = NodePath.join(
+    process.env.APPDATA,
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+    "Electron.lnk",
+  );
+  try {
+    if (!NodeFS.existsSync(electronShortcutPath)) return;
+    const raw = NodeFS.readFileSync(electronShortcutPath);
+    const matchesCustomAumid = raw.includes(Buffer.from("com.taocode.desktop", "utf16le"));
+    const matchesElectronExe =
+      raw.includes(Buffer.from(electronPath, "utf8")) ||
+      raw.includes(Buffer.from(electronPath, "utf16le"));
+    if (matchesCustomAumid || matchesElectronExe) {
+      NodeFS.rmSync(electronShortcutPath, { force: true });
+      appendLog(`removed conflicting shortcut ${electronShortcutPath}`);
+    }
+  } catch (error) {
+    appendLog(
+      `failed to clean conflicting Electron.lnk: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 async function runDetachedWorker() {
   const vbsPath = readArgValue("--cleanup-vbs");
   try {
@@ -226,6 +254,7 @@ async function runDetachedWorker() {
     }
 
     const electronCommand = resolveElectronLaunchCommand(["dist-electron/main.cjs"]);
+    cleanupConflictingWindowsElectronShortcut(electronCommand.electronPath);
     appendLog(`launching ${electronCommand.electronPath} ${electronCommand.args.join(" ")}`);
     const child = NodeChildProcess.spawn(electronCommand.electronPath, electronCommand.args, {
       cwd: desktopDir,

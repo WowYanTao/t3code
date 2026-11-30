@@ -11,6 +11,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopUserData from "./DesktopUserData.ts";
+import { syncUnpackagedWindowsTaskbarIdentity } from "./windowsTaskbarIdentity.ts";
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i;
 const COMMIT_HASH_DISPLAY_LENGTH = 12;
@@ -102,6 +103,12 @@ export const make = Effect.gen(function* () {
     });
 
     if (environment.platform === "win32") {
+      if (!environment.isPackaged) {
+        const iconPaths = yield* assets.iconPaths;
+        if (Option.isSome(iconPaths.ico)) {
+          syncUnpackagedWindowsTaskbarIdentity(iconPaths.ico.value, environment);
+        }
+      }
       yield* electronApp.setAppUserModelId(environment.appUserModelId);
     }
 

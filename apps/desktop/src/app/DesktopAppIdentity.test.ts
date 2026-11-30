@@ -7,7 +7,18 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 
-import type * as Electron from "electron";
+import * as Electron from "electron";
+import { vi } from "vite-plus/test";
+
+vi.mock("electron", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("electron")>()),
+  shell: {
+    readShortcutLink: vi.fn(() => {
+      throw new Error("ENOENT");
+    }),
+    writeShortcutLink: vi.fn(() => true),
+  },
+}));
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
@@ -33,6 +44,7 @@ type TestEnvironmentInput = Partial<DesktopEnvironment.MakeDesktopEnvironmentInp
 
 interface ElectronAppCalls {
   readonly setAboutPanelOptions: Array<Electron.AboutPanelOptionsOptions>;
+  readonly setAppUserModelId?: string[];
   readonly setDockIcon: string[];
   readonly setName: string[];
 }
@@ -57,7 +69,10 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
       Effect.sync(() => {
         calls.setAboutPanelOptions.push(options);
       }),
-    setAppUserModelId: () => Effect.void,
+    setAppUserModelId: (id) =>
+      Effect.sync(() => {
+        calls.setAppUserModelId?.push(id);
+      }),
     getAppMetrics: Effect.succeed([]),
     setAsDefaultProtocolClient: () => Effect.succeed(true),
     setDesktopName: () => Effect.void,
@@ -71,10 +86,10 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
     on: () => Effect.void,
   } satisfies ElectronApp.ElectronApp["Service"]);
 
-const layerAssets = (png: Option.Option<string>) =>
+const layerAssets = (png: Option.Option<string>, ico: Option.Option<string> = Option.none()) =>
   Layer.succeed(DesktopAssets.DesktopAssets, {
     iconPaths: Effect.succeed({
-      ico: Option.none(),
+      ico,
       icns: Option.none(),
       png,
     }),
@@ -114,6 +129,7 @@ const withIdentity = <A, E, R>(
     readonly legacyPathExists?: boolean;
     readonly legacyPathProbeError?: PlatformError.PlatformError;
     readonly packageJson?: string;
+    readonly icoIconPath?: Option.Option<string>;
     readonly pngIconPath?: Option.Option<string>;
   } = {},
 ) => {
@@ -139,7 +155,9 @@ const withIdentity = <A, E, R>(
               Effect.succeed(input.packageJson ?? '{"t3codeCommitHash":"abcdef1234567890"}'),
           }),
         ),
-        Layer.provideMerge(layerAssets(input.pngIconPath ?? Option.none())),
+        Layer.provideMerge(
+          layerAssets(input.pngIconPath ?? Option.none(), input.icoIconPath ?? Option.none()),
+        ),
         Layer.provideMerge(layerElectronApp(calls)),
         Layer.provideMerge(layerEnvironment(input.environment)),
       ),
@@ -205,6 +223,53 @@ describe("DesktopAppIdentity", () => {
         assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
       }),
       { calls, environment },
+    );
+  });
+
+  it.effect("syncs Windows Start Menu shortcut before setting AppUserModelId", () => {
+    const order: string[] = [];
+    const writeShortcutLink = vi.mocked(Electron.shell.writeShortcutLink);
+    writeShortcutLink.mockClear();
+    writeShortcutLink.mockImplementation(() => {
+      order.push("writeShortcutLink");
+      return true;
+    });
+    const setAppUserModelId: string[] = [];
+    const calls: ElectronAppCalls = {
+      setAboutPanelOptions: [],
+      setAppUserModelId: new Proxy(setAppUserModelId, {
+        get(target, prop, receiver) {
+          if (prop === "push") {
+            return (...items: string[]) => {
+              order.push("setAppUserModelId");
+              return target.push(...items);
+            };
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      }),
+      setDockIcon: [],
+      setName: [],
+    };
+    const icoPath = "D:\\repo\\assets\\custom\\tao-black-windows.ico";
+
+    return withIdentity(
+      Effect.gen(function* () {
+        const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+        yield* identity.configure;
+
+        assert.deepEqual(order, ["writeShortcutLink", "setAppUserModelId"]);
+        assert.deepEqual(setAppUserModelId, ["com.taocode.desktop"]);
+        assert.equal(writeShortcutLink.mock.calls.length, 1);
+      }),
+      {
+        calls,
+        icoIconPath: Option.some(icoPath),
+        environment: {
+          platform: "win32",
+          isPackaged: false,
+        },
+      },
     );
   });
 });

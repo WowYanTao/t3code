@@ -1,7 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Windows Start Menu shortcut cleanup removes conflicting Electron.lnk synchronously alongside Electron.shell.writeShortcutLink.
-
-import * as NodeFS from "node:fs";
-
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -28,6 +24,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
+import { syncUnpackagedWindowsTaskbarIdentity } from "../app/windowsTaskbarIdentity.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import { getDesktopOrigin, getDesktopUrl } from "../electron/ElectronProtocol.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -174,65 +171,14 @@ function getIconOption(
   });
 }
 
-function syncUnpackagedWindowsStartMenuShortcut(
-  icoPath: string,
+function prepareWindowsTaskbarIdentity(
+  iconPaths: DesktopAssets.DesktopIconPaths,
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
 ): void {
-  if (
-    environment.platform !== "win32" ||
-    environment.isPackaged ||
-    typeof Electron.shell?.writeShortcutLink !== "function"
-  ) {
+  if (environment.platform !== "win32" || Option.isNone(iconPaths.ico)) {
     return;
   }
-
-  const startMenuProgramsDir = environment.path.join(
-    environment.appDataDirectory,
-    "Microsoft",
-    "Windows",
-    "Start Menu",
-    "Programs",
-  );
-  const electronShortcutPath = environment.path.join(startMenuProgramsDir, "Electron.lnk");
-
-  // Windows taskbar resolves an AUMID's icon from Start Menu shortcuts before BrowserWindow.setIcon.
-  // Clear a conflicting Electron.lnk (default atom icon) so Tao Code.lnk owns our custom .ico.
-  if (typeof Electron.shell.readShortcutLink === "function") {
-    try {
-      const existing = Electron.shell.readShortcutLink(electronShortcutPath);
-      const matchesOurAumid = existing?.appUserModelId === environment.appUserModelId;
-      const matchesBareElectronExe =
-        typeof existing?.target === "string" &&
-        existing.target.toLowerCase() === process.execPath.toLowerCase() &&
-        (existing.args ?? "").trim().length === 0;
-      if (matchesOurAumid || matchesBareElectronExe) {
-        NodeFS.rmSync(electronShortcutPath, { force: true });
-      }
-    } catch {
-      // Electron.lnk is absent or unreadable.
-    }
-  }
-
-  if (environment.isDevelopment) {
-    return;
-  }
-
-  const mainEntryPath = environment.path.join(environment.dirname, "main.cjs");
-  const shortcutPath = environment.path.join(startMenuProgramsDir, "Tao Code.lnk");
-  try {
-    // "create" maps to SHORTCUT_CREATE_ALWAYS (creates if missing, overwrites if existing).
-    Electron.shell.writeShortcutLink(shortcutPath, "create", {
-      target: process.execPath,
-      args: `"${mainEntryPath}"`,
-      cwd: environment.rootDir,
-      description: "Tao Code",
-      icon: icoPath,
-      iconIndex: 0,
-      appUserModelId: environment.appUserModelId,
-    });
-  } catch {
-    // Best effort; BrowserWindow.setIcon and setAppDetails still run.
-  }
+  syncUnpackagedWindowsTaskbarIdentity(iconPaths.ico.value, environment);
 }
 
 function applyWindowsTaskbarIdentity(
@@ -244,7 +190,6 @@ function applyWindowsTaskbarIdentity(
     return;
   }
   const icoPath = iconPaths.ico.value;
-  syncUnpackagedWindowsStartMenuShortcut(icoPath, environment);
   if (typeof window.setIcon === "function") {
     window.setIcon(icoPath);
   }
@@ -579,6 +524,7 @@ export const make = Effect.gen(function* () {
       yield* logWindowWarning("saved main window bounds could not be restored; using defaults");
     }
     if (yield* Ref.get(desktopState.quitting)) return Option.none();
+    prepareWindowsTaskbarIdentity(iconPaths, environment);
     const window = yield* electronWindow.create({
       ...initialBounds,
       minWidth: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width,
@@ -1231,6 +1177,7 @@ export const make = Effect.gen(function* () {
     const iconOption = getIconOption(iconPaths, environment.platform);
     const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
     if (yield* Ref.get(desktopState.quitting)) return;
+    prepareWindowsTaskbarIdentity(iconPaths, environment);
     const splash = yield* electronWindow.create({
       width: 360,
       height: 220,

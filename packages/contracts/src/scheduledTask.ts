@@ -26,11 +26,6 @@ export const MIN_SCHEDULED_TASK_INTERVAL_MS = 60_000;
 
 const ScheduledTaskIntervalMs = Schema.Int.check(Schema.isGreaterThan(0));
 
-const ScheduledTaskIntervalSchedule = Schema.Struct({
-  type: Schema.Literal("interval"),
-  everyMs: ScheduledTaskIntervalMs,
-});
-
 const ScheduledTaskFixedTimeSchedule = Schema.Struct({
   type: Schema.Literal("fixed_time"),
   timeOfDay: TimeOfDay,
@@ -64,13 +59,21 @@ function isIsoWithOffset(value: string): boolean {
 }
 
 // Checked by filter, not pattern, to keep the MCP tool schema small.
+const IsoWithOffset = TrimmedNonEmptyString.check(
+  Schema.makeFilter(
+    (value) => isIsoWithOffset(value) || "Expected an ISO date and time with an offset.",
+  ),
+);
+
 const ScheduledTaskOnceSchedule = Schema.Struct({
   type: Schema.Literal("once"),
-  runAt: TrimmedNonEmptyString.check(
-    Schema.makeFilter(
-      (value) => isIsoWithOffset(value) || "Expected an ISO date and time with an offset.",
-    ),
-  ),
+  runAt: IsoWithOffset,
+});
+
+const ScheduledTaskIntervalSchedule = Schema.Struct({
+  type: Schema.Literal("interval"),
+  everyMs: ScheduledTaskIntervalMs,
+  anchorAt: Schema.optional(IsoWithOffset),
 });
 
 const ScheduledTaskWebhookSignatureFields = {
@@ -206,6 +209,10 @@ export const ScheduledTaskUpsertSchedule = Schema.Union([
       Schema.isGreaterThanOrEqualTo(MIN_SCHEDULED_TASK_INTERVAL_MS),
     ).annotate({
       description: "Min 60000.",
+    }),
+    anchorAt: Schema.optional(Schema.NullOr(IsoWithOffset)).annotate({
+      description:
+        "Runs land on anchorAt + n*everyMs, e.g. hourly at :02. Omitted on edit: keep stored. null clears.",
     }),
   }),
   ScheduledTaskFixedTimeSchedule,

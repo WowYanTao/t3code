@@ -26,6 +26,28 @@ describe("scheduled task schedule calculation", () => {
     expect(parts?.minute).toBe(0);
   });
 
+  it("keeps anchored intervals on their wall-clock grid", () => {
+    const schedule = {
+      type: "interval",
+      everyMs: 60 * 60_000,
+      anchorAt: "2026-12-04T05:02:00+08:00",
+    } as const;
+    const nextAfter = (from: string) =>
+      DateTime.formatIso(nextScheduledRunAt(schedule, DateTime.makeUnsafe(from))!);
+
+    expect(nextAfter("2026-12-04T04:40:00+08:00")).toBe("2026-12-03T21:02:00.000Z");
+    // A run that started a few seconds late does not push later runs back.
+    expect(nextAfter("2026-12-04T05:02:03+08:00")).toBe("2026-12-03T22:02:00.000Z");
+    // Waking from sleep mid-hour returns to :02 instead of counting from the wake time.
+    expect(nextAfter("2026-12-04T07:37:00+08:00")).toBe("2026-12-04T00:02:00.000Z");
+    expect(nextAfter("2026-12-04T06:02:00+08:00")).toBe("2026-12-03T23:02:00.000Z");
+
+    expect(isSameSchedule(schedule, { ...schedule, anchorAt: "2026-12-03T21:02:00.000Z" })).toBe(
+      true,
+    );
+    expect(isSameSchedule(schedule, { type: "interval", everyMs: 60 * 60_000 })).toBe(false);
+  });
+
   it("compares schedules structurally", () => {
     expect(
       isSameSchedule(

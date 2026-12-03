@@ -449,6 +449,13 @@ it("appends the server zone only to fixed-time schedule labels", () => {
   );
 });
 
+it("shows the local wall time an anchored interval aligns to", () => {
+  const anchorAt = new Date(2026, 11, 4, 5, 2).toISOString();
+  expect(scheduleLabel({ type: "interval", everyMs: 3_600_000, anchorAt }, "24-hour")).toBe(
+    `Every 60 min, aligned to ${clock(false, 5, 2)}`,
+  );
+});
+
 it("shows schedule times in the Time format setting", () => {
   const daily = { type: "fixed_time", timeOfDay: "17:30" } as const;
   expect(scheduleLabel(daily, "24-hour")).toBe(`Daily at ${clock(false, 17, 30)}`);

@@ -134,6 +134,52 @@ it.effect.each([
   ),
 );
 
+it.effect("keeps an interval anchor across form re-saves until cleared", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-03T20:40:00.000Z"));
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const created = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          schedule: { type: "interval", everyMs: 3_600_000, anchorAt: "2026-12-04T05:02:00+08:00" },
+        }),
+      );
+      expect(created.task.schedule).toEqual({
+        type: "interval",
+        everyMs: 3_600_000,
+        anchorAt: "2026-12-03T21:02:00.000Z",
+      });
+      expect(created.task.nextRunAt).toBe("2026-12-03T21:02:00.000Z");
+
+      // The settings form sends intervals without an anchor.
+      const resaved = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          id: created.task.id,
+          title: "Renamed",
+          schedule: { type: "interval", everyMs: 3_600_000 },
+        }),
+      );
+      expect(resaved.task.schedule).toEqual(created.task.schedule);
+      expect(resaved.task.nextRunAt).toBe("2026-12-03T21:02:00.000Z");
+
+      const cleared = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          id: created.task.id,
+          schedule: { type: "interval", everyMs: 3_600_000, anchorAt: null },
+        }),
+      );
+      expect(cleared.task.schedule).toEqual({ type: "interval", everyMs: 3_600_000 });
+      expect(cleared.task.nextRunAt).toBe("2026-12-03T21:40:00.000Z");
+    }).pipe(Effect.provide(serviceLayer));
+  }).pipe(
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);
+
 // Each launch takes two minutes, so a manual run can start before the run time and end after it.
 const slowLaunchLayer = ScheduledTaskService.layer.pipe(
   Layer.provide(

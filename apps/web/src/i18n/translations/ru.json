@@ -11766,6 +11766,7 @@
   "d1800696738e0855": "По вебхуку",
   "ded467fac40e823e": "Один раз, {time}",
   "32f36b059ed73dc0": "Каждые {minutes} мин",
+  "5893d5d14d06cab1": "Every {minutes} min, aligned to {time}",
   "b1eb053919fcb482": "Каждые {seconds} с",
   "d6d2c794518c8906": "Ежедневно в {time}",
   "29d245e6c8e8b5d7": "Ежедневно в {time} {zone}",

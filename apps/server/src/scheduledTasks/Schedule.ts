@@ -23,8 +23,16 @@ export function nextScheduledRunAt(
       : null;
   }
   if (schedule.type === "interval") {
+    const everyMs = Math.max(schedule.everyMs, MIN_SCHEDULED_TASK_INTERVAL_MS);
+    const anchorMs = schedule.anchorAt === undefined ? Number.NaN : Date.parse(schedule.anchorAt);
+    // Anchored intervals stay on their wall-clock grid across late runs, sleep and restarts.
+    if (Number.isFinite(anchorMs)) {
+      const fromMs = DateTime.toEpochMillis(from);
+      const steps = fromMs < anchorMs ? 0 : Math.floor((fromMs - anchorMs) / everyMs) + 1;
+      return DateTime.addDuration(from, anchorMs + steps * everyMs - fromMs);
+    }
     // Intervals advance elapsed time, including across daylight-saving changes.
-    return DateTime.addDuration(from, Math.max(schedule.everyMs, MIN_SCHEDULED_TASK_INTERVAL_MS));
+    return DateTime.addDuration(from, everyMs);
   }
 
   const time = parseTimeOfDay(schedule.timeOfDay);
@@ -53,7 +61,13 @@ function weekdayKey(weekdays: ReadonlyArray<number> | undefined): string {
 
 export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedule): boolean {
   if (a.type === "interval") {
-    return b.type === "interval" && a.everyMs === b.everyMs;
+    return (
+      b.type === "interval" &&
+      a.everyMs === b.everyMs &&
+      (a.anchorAt === undefined
+        ? b.anchorAt === undefined
+        : b.anchorAt !== undefined && Date.parse(a.anchorAt) === Date.parse(b.anchorAt))
+    );
   }
   if (a.type === "webhook") return b.type === "webhook";
   if (a.type === "once") return b.type === "once" && Date.parse(a.runAt) === Date.parse(b.runAt);

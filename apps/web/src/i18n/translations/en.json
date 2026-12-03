@@ -11775,6 +11775,7 @@
   "d1800696738e0855": "On webhook",
   "ded467fac40e823e": "Once, {time}",
   "32f36b059ed73dc0": "Every {minutes} min",
+  "5893d5d14d06cab1": "Every {minutes} min, aligned to {time}",
   "b1eb053919fcb482": "Every {seconds} sec",
   "d6d2c794518c8906": "Daily at {time}",
   "29d245e6c8e8b5d7": "Daily at {time} {zone}",

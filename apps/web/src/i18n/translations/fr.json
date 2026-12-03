@@ -11765,6 +11765,7 @@
   "d1800696738e0855": "Sur webhook",
   "ded467fac40e823e": "Une fois, {time}",
   "32f36b059ed73dc0": "Toutes les {minutes} min",
+  "5893d5d14d06cab1": "Every {minutes} min, aligned to {time}",
   "b1eb053919fcb482": "Toutes les {seconds} s",
   "d6d2c794518c8906": "Tous les jours à {time}",
   "29d245e6c8e8b5d7": "Tous les jours à {time} {zone}",

@@ -193,6 +193,14 @@ export type WebhookTriggerResult =
 const webhookFilters = (filters: ReadonlyArray<ScheduledTaskWebhookFilter> | undefined) =>
   filters?.length ? { filters } : {};
 
+const intervalSchedule = (
+  everyMs: number,
+  anchorAt: string | null | undefined,
+): ScheduledTask["schedule"] =>
+  anchorAt == null
+    ? { type: "interval", everyMs }
+    : { type: "interval", everyMs, anchorAt: iso(DateTime.makeUnsafe(anchorAt)) };
+
 const decodeTask = Schema.decodeUnknownEffect(ScheduledTask);
 const decodeTaskId = Schema.decodeUnknownOption(ScheduledTaskId);
 const decodeScheduleJson = Schema.decodeUnknownEffect(
@@ -1550,7 +1558,17 @@ export const layer = Layer.effect(
             }
           : input.schedule.type === "once"
             ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
-            : input.schedule;
+            : input.schedule.type === "interval"
+              ? intervalSchedule(
+                  input.schedule.everyMs,
+                  // Omitted keeps the stored anchor, so the settings form can re-save it.
+                  input.schedule.anchorAt === undefined
+                    ? existingTask?.schedule.type === "interval"
+                      ? existingTask.schedule.anchorAt
+                      : undefined
+                    : input.schedule.anchorAt,
+                )
+              : input.schedule;
       const webhook =
         input.schedule.type === "webhook"
           ? yield* Effect.gen(function* () {

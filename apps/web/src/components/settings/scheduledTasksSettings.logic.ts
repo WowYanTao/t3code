@@ -61,6 +61,14 @@ export function scheduleLabel(
   }
   if (schedule.type === "interval") {
     const minutes = schedule.everyMs / 60_000;
+    const anchor = schedule.anchorAt === undefined ? null : new Date(schedule.anchorAt);
+    if (anchor !== null && Number.isInteger(minutes) && !Number.isNaN(anchor.getTime())) {
+      const time = formatTimeOfDay(
+        `${String(anchor.getHours()).padStart(2, "0")}:${String(anchor.getMinutes()).padStart(2, "0")}`,
+        timestampFormat,
+      );
+      return resolve(msg("Every {minutes} min, aligned to {time}", { minutes, time }));
+    }
     return Number.isInteger(minutes)
       ? resolve(msg("Every {minutes} min", { minutes }))
       : resolve(msg("Every {seconds} sec", { seconds: Math.round(schedule.everyMs / 1000) }));

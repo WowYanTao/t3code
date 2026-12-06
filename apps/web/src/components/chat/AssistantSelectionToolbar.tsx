@@ -276,20 +276,18 @@ export function AssistantSelectionToolbar({
         size="xs"
         variant="glass"
         disabled={tooLong}
-        aria-label={
-          tooLong ? gt("Selection is too long to cite") : gt("Cite selection in composer")
-        }
+        aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
         onClick={cite}
       >
         <QuoteIcon aria-hidden="true" className="size-3.5" />
         {tooLong
-          ? gt("Shorten selection")
-          : gt("Cite", { $context: "verb, button that quotes the selected text" })}
+          ? gt`Shorten selection`
+          : gt({ context: "verb, button that quotes the selected text" })`Cite`}
       </Button>
       {tooLong ? null : (
-        <Button type="button" size="xs" variant="glass" aria-label={gt("Select")} onClick={select}>
+        <Button type="button" size="xs" variant="glass" aria-label={gt`Select`} onClick={select}>
           <CheckIcon aria-hidden="true" className="size-3.5" />
-          {gt("Select")}
+          {gt`Select`}
         </Button>
       )}
       {tooLong || !onSendToSideChat ? null : (
@@ -298,13 +296,13 @@ export function AssistantSelectionToolbar({
             type="button"
             size="xs"
             variant="glass"
-            aria-label={gt("发送到子会话")}
+            aria-label={gt`发送到子会话`}
             aria-haspopup={sideChatTargets.length > 0 ? "menu" : undefined}
             aria-expanded={sideChatTargets.length > 0 ? sideChatMenu.open : undefined}
             onClick={toggleSideChatMenu}
           >
             <MessagesSquareIcon aria-hidden="true" className="size-3.5" />
-            {gt("子会话")}
+            {gt`子会话`}
             {sideChatTargets.length > 0 ? (
               <ChevronDownIcon
                 aria-hidden="true"
@@ -315,7 +313,7 @@ export function AssistantSelectionToolbar({
           {sideChatMenu.open ? (
             <div
               role="menu"
-              aria-label={gt("选择目标子会话")}
+              aria-label={gt`选择目标子会话`}
               className={cn(
                 "absolute right-0 z-50 w-56 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg",
                 sideChatMenu.above ? "bottom-full mb-1.5" : "top-full mt-1.5",
@@ -328,11 +326,11 @@ export function AssistantSelectionToolbar({
                 onClick={() => sendToSideChat(null)}
               >
                 <PlusIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{gt("新建子会话")}</span>
+                <span className="min-w-0 flex-1 truncate">{gt`新建子会话`}</span>
               </button>
               <div className="my-1 h-px bg-border/60" />
               <div className="px-2 py-1 text-2xs font-medium text-muted-foreground">
-                {gt("已有子会话")}
+                {gt`已有子会话`}
               </div>
               <div className="max-h-48 overflow-y-auto">
                 {sideChatMenu.targets.map((target) => (
@@ -350,7 +348,7 @@ export function AssistantSelectionToolbar({
                     <span className="min-w-0 flex-1 truncate">{target.title}</span>
                     {target.isActiveInPanel ? (
                       <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-3xs font-medium text-muted-foreground">
-                        {gt("当前")}
+                        {gt`当前`}
                       </span>
                     ) : null}
                   </button>
